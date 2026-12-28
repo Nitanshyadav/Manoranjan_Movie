@@ -17,7 +17,7 @@ const MyBookings = () => {
 
     const getMyBookings= async () =>{
      try{
-        const { data } = await axios.post('/api/user/bookings',{
+        const { data } = await axios.get('/api/user/bookings',{
           headers: { Authorization: `Bearer ${await getToken()}`}
       })
         if(data.success){
@@ -27,7 +27,7 @@ const MyBookings = () => {
      }catch(error){
         console.log(error)
      }
-     setIsLoading(false)
+     setLoading(false)
     }
 
     useEffect(()=>{

@@ -7,14 +7,11 @@ import {useNavigate} from 'react-router-dom'
 
 
 const DateSelect = ({dateTime,id}) => {
-
     const navigate=useNavigate();
-
     const[selected,setSelected]=useState(null)
-
     const onBookHandler=()=>{
       if(!selected){
-        return toLocal('please select a date')
+        return toast('please select a date')
       }
       navigate(`/movies/${id}/${selected}`)
       scrollTo(0,0)

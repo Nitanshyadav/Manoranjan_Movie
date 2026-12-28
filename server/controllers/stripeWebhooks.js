@@ -4,14 +4,14 @@ import { inngest } from "../inngest/index.js";
 
 export const stripeWebhooks = async (request, response)=>{
   const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY);
-  const sig = request.headers["stripe=signature"];
+  const sig = request.headers["stripe-signature"];
 
   let event;
-
   try{
     event = stripeInstance.webhooks.constructEvent(request.body, sig, process.env.STRIPE_WEBHOOK_SECRET)
   }catch(error){
-      return response.status(400).send(`Webhook Error: ${error.message}`);
+    console.error("Webhook signature error:", error.message);
+    return response.status(400).send(`Webhook Error: ${error.message}`);
   }
 
   try{
@@ -22,19 +22,23 @@ export const stripeWebhooks = async (request, response)=>{
           payment_intent: paymentIntent.id
         })
 
-        const session = sessionList.data[0];
-        const { bookingId } = session.metadata;
+        const bookingId = sessionList.data[0]?.metadata?.bookingId;
+        if(!bookingId) break;
 
-        await booking.findByIdAndUpdate(bookingId, {
+        await Booking.findByIdAndUpdate(bookingId, {
           isPaid: true,
           paymentLink: ""
         })
 
-        //Send Confirmation Email
-        await inngest.send({
-          name: "app/show.booked",
-          data: {bookingId}
-        })
+        // Send confirmation email (a failure here shouldn't fail the payment update)
+        try{
+          await inngest.send({
+            name: "app/show.booked",
+            data: {bookingId}
+          })
+        }catch(error){
+          console.error("Inngest error:", error.message);
+        }
 
         break;
       }
@@ -48,4 +52,3 @@ export const stripeWebhooks = async (request, response)=>{
     response.status(500).send("Internal Server Error");
   }
 }
-

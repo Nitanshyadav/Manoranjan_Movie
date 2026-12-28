@@ -1,6 +1,7 @@
 import Booking from "../models/Booking.js";
 import Show from "../models/Show.js";
 import stripe from 'stripe'
+import { inngest } from "../inngest/index.js";
 
 
 //Function to check availability of selected seats for a movie
@@ -79,6 +80,7 @@ export const createBooking = async(req,res)=>{
       })
 
       booking.paymentLink = session.url
+      booking.stripeSessionId = session.id  
       await booking.save()
 
       // Run Inngest Sheduler Funtion to check payment status after 10 minutes

@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react'
-import { dummyShowsData } from '../../assets/assets';
 import Loading from '../../components/Loading';
 import Title from './Title';
 import { CheckIcon, DeleteIcon, StarIcon, StarsIcon} from 'lucide-react';
@@ -8,9 +7,7 @@ import { useAppContext } from '../../context/AppContext';
 import toast from 'react-hot-toast';
 
 const AddShows = () => {
-
-    const {axios, getToken, user, image_base_url} = useAppContext()  
-
+    const {axios, getToken, user, image_base_url} = useAppContext()
     const currency=import.meta.env.VITE_CURRENCY
     const [nowPlayingMovies,setNowPlayingMovies]=useState([]);
     const [selectedMovies,setSelectedMovie]=useState(null);
@@ -62,17 +59,16 @@ const AddShows = () => {
 
     const handleSubmit = async ()=>{
       try{
-        setAddingShow(true)
-
         if(!selectedMovies || Object.keys(dateTimeSelection).length === 0 || !showPrice){
             return toast('Missing required fields');
         }
+        setAddingShow(true)
 
-          const showInput = Object.entries(dateTimeSelection).map(([date, time]) => ({date, time}));
+          const showsInput = Object.entries(dateTimeSelection).map(([date, time]) => ({date, time}));
 
           const payload = {
             movieId: selectedMovies,
-            showInput,
+            showsInput,
             showPrice: Number(showPrice)
           }
 
@@ -108,7 +104,7 @@ const AddShows = () => {
             {nowPlayingMovies.map((movie)=>(
               <div key={movie.id} className={`relative max-w-40 cursor-pointer group-hover:not-hover:opacity-40 hover:-translate-y-1 transition duration-300`} onClick={()=>setSelectedMovie(movie.id)}>
                 <div className="relative rounded-lg overflow-hidden">
-                  <img src={image_base_url + movie.poster_path} alt="" className="w-full object-cover brightness-90"/>
+                  <img src={movie.poster_path?.startsWith("http") ? movie.poster_path : image_base_url + movie.poster_path} alt="" className="w-full object-cover brightness-90"/>
                   <div className="text-sm flex items-center justify-between p-2 bg-black/70 w-full absolute bottom-0 left-0">
                         <p className="flex items-center gap-1 text-gray-400">
                           <StarsIcon className="w-4 h-4 text-primary fill-primary"/>

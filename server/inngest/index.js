@@ -1,4 +1,5 @@
 import { Inngest } from "inngest";
+import stripe from "stripe";
 import User from "../models/User.js";
 import Booking from "../models/Booking.js";
 import Show from "../models/Show.js";
@@ -49,28 +50,39 @@ const syncUserUpdation = inngest.createFunction(
 
 
 //Inngest Function to cancel booking and release seats of show after 10 minutes of booking created if payment is not made
+
 const releaseSeatsAndDeleteBooking = inngest.createFunction(
-    {id: 'release-seats-delete-booking', triggers: {event: "app/checkpayment"}},
-    async ({ event, step })=>{
-        const tenMinutesLater = new Date(Date.now() + 10 * 60 * 100);
-        await step.sleepUntil('wait-for-10-minutes',tenMinutesLater);
+  {id: 'release-seats-delete-booking', triggers: {event: "app/checkpayment"}},
+  async ({ event, step })=>{
+    await step.sleep('wait-for-payment', '10m');
 
-        await step.run('check-payment-status', async ()=>{
-          const bookingId = event.data.bookingId;
-          const booking = await Booking.findById(bookingId)
+    await step.run('check-payment-status', async ()=>{
+      const booking = await Booking.findById(event.data.bookingId)
+      if(!booking || booking.isPaid) return;
 
-          // If payment is not made, release seats and delete booking
-          if(!booking.isPaid){
-            const show = await Show.findById(booking.show);
-            booking.bookedSeats.forEach((seat)=>{
-              delete show.occcupiedSeats[seat]
-            });
-            show.markModified('occupiedSeats')
-            await show.save()
-            await Booking.findByIdAndDelete(booking._id)
-          }
-        })
-    }
+      if(booking.stripeSessionId){
+        const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY)
+        const session = await stripeInstance.checkout.sessions.retrieve(booking.stripeSessionId)
+
+        // paid, but the webhook didn't arrive
+        if(session.payment_status === 'paid'){
+          await Booking.findByIdAndUpdate(booking._id, {isPaid: true, paymentLink: ""})
+          return;
+        }
+        if(session.status === 'open'){
+          await stripeInstance.checkout.sessions.expire(session.id)
+        }
+      }
+
+      const show = await Show.findById(booking.show)
+      if(show){
+        booking.bookedSeats.forEach((seat)=> delete show.occupiedSeats[seat])
+        show.markModified('occupiedSeats')
+        await show.save()
+      }
+      await Booking.findByIdAndDelete(booking._id)
+    })
+  }
 )
 
 
